@@ -1,6 +1,6 @@
-﻿import type { Metadata } from 'next';
+import type { Metadata } from 'next';
 import './globals.css';
-const origin = 'https://shukatsu-note-sokan.fuzzy-harp-9157.chatgpt.site';
+const origin = 'https://shukatsu-note-sokan.kasyr-bzfun178875.chatgpt.site';
 const title = 'しゅうかつノート';
 const description = '選考、スケジュール、ESをひとつに。あなた専用の就活管理ワークスペース。';
 export const metadata: Metadata = {
