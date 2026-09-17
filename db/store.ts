@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:workers';
-import type { RecordItem } from '@/lib/models';
+import { emptyInternshipResult, type RecordItem } from '@/lib/models';
 type Row = {id:string;kind:RecordItem['kind'];company_id:string|null;payload:string;version:number;created_at:string;updated_at:string;deleted_at:string|null};
 let initialization: Promise<unknown> | undefined;
 export async function database() {
@@ -17,6 +17,7 @@ export function record(row:Row):RecordItem {
   const data=JSON.parse(row.payload);
   // Older records remain unchanged in storage until the user saves them.
   if(row.kind==='company'&&data.applicationType===undefined)data.applicationType='未設定';
+  if(row.kind==='company'&&data.internship===undefined)data.internship=emptyInternshipResult();
   return {id:row.id,kind:row.kind,companyId:row.company_id,data,version:row.version,createdAt:row.created_at,updatedAt:row.updated_at,deletedAt:row.deleted_at};
 }
 export async function readRecord(ownerId:string,id:string) {const db=await database();const row=await db.prepare('SELECT * FROM records WHERE owner_id=? AND id=?').bind(ownerId,id).first<Row>();return row?record(row):null;}

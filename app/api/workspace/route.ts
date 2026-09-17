@@ -32,10 +32,13 @@ export async function POST(request:Request) {
       const valid=schemas[input.kind].safeParse(input.data);
       if (!valid.success) return respond({error:valid.error.issues[0]?.message||'入力内容を確認してください。'},400);
       if ((input.kind==='company')!==(input.companyId===null)) return respond({error:'企業を選択してください。'},400);
-      // A page opened before this field was added must not clear its saved value.
-      if(input.kind==='company'&&input.version>0&&input.data&&typeof input.data==='object'&&!('applicationType' in input.data)) {
+      // Pages opened before new fields existed must not clear their saved values.
+      if(input.kind==='company'&&input.version>0&&input.data&&typeof input.data==='object'&&(!('applicationType' in input.data)||!('internship' in input.data))) {
         const current=await readRecord(user.userId,input.id);
-        if(current?.kind==='company')(valid.data as Company).applicationType=(current.data as Company).applicationType;
+        if(current?.kind==='company') {
+          if(!('applicationType' in input.data))(valid.data as Company).applicationType=(current.data as Company).applicationType;
+          if(!('internship' in input.data))(valid.data as Company).internship=(current.data as Company).internship;
+        }
       }
       const payload=JSON.stringify(valid.data);
       const parent="(?='company' OR EXISTS(SELECT 1 FROM records AS parent WHERE parent.id=? AND parent.owner_id=? AND parent.kind='company' AND parent.deleted_at IS NULL))";
