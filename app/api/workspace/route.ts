@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { getChatGPTUser } from '@/app/chatgpt-auth';
 import { database, readRecord, readWorkspace } from '@/db/store';
-import { schemas } from '@/lib/models';
+import { schemas, type Company } from '@/lib/models';
 export const dynamic='force-dynamic';
 const respond=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store','Vary':'Cookie'}});
 export async function GET() {
@@ -32,6 +32,11 @@ export async function POST(request:Request) {
       const valid=schemas[input.kind].safeParse(input.data);
       if (!valid.success) return respond({error:valid.error.issues[0]?.message||'入力内容を確認してください。'},400);
       if ((input.kind==='company')!==(input.companyId===null)) return respond({error:'企業を選択してください。'},400);
+      // A page opened before this field was added must not clear its saved value.
+      if(input.kind==='company'&&input.version>0&&input.data&&typeof input.data==='object'&&!('applicationType' in input.data)) {
+        const current=await readRecord(user.userId,input.id);
+        if(current?.kind==='company')(valid.data as Company).applicationType=(current.data as Company).applicationType;
+      }
       const payload=JSON.stringify(valid.data);
       const parent="(?='company' OR EXISTS(SELECT 1 FROM records AS parent WHERE parent.id=? AND parent.owner_id=? AND parent.kind='company' AND parent.deleted_at IS NULL))";
       let result;
@@ -47,7 +52,7 @@ export async function POST(request:Request) {
         }
         const current=await readRecord(user.userId,input.id);
         // A retry after a lost response must not create a second record.
-        if (current && !current.deletedAt && current.kind===input.kind && current.companyId===input.companyId && JSON.stringify(current.data)===payload) return respond({record:current});
+        if (current && !current.deletedAt && current.kind===input.kind && current.companyId===input.companyId && JSON.stringify(schemas[input.kind].parse(current.data))===payload) return respond({record:current});
         return conflict();
       }
     } else {

@@ -13,7 +13,12 @@ export async function database() {
   await initialization;
   return db;
 }
-export function record(row:Row):RecordItem {return {id:row.id,kind:row.kind,companyId:row.company_id,data:JSON.parse(row.payload),version:row.version,createdAt:row.created_at,updatedAt:row.updated_at,deletedAt:row.deleted_at};}
+export function record(row:Row):RecordItem {
+  const data=JSON.parse(row.payload);
+  // Older records remain unchanged in storage until the user saves them.
+  if(row.kind==='company'&&data.applicationType===undefined)data.applicationType='未設定';
+  return {id:row.id,kind:row.kind,companyId:row.company_id,data,version:row.version,createdAt:row.created_at,updatedAt:row.updated_at,deletedAt:row.deleted_at};
+}
 export async function readRecord(ownerId:string,id:string) {const db=await database();const row=await db.prepare('SELECT * FROM records WHERE owner_id=? AND id=?').bind(ownerId,id).first<Row>();return row?record(row):null;}
 export async function readWorkspace(ownerId:string) {
   const db=await database();
