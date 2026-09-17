@@ -1,5 +1,9 @@
 import { sqliteTable, text, integer, index, check } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
+// Keep only an identity marker so a delayed creation retry cannot restore removed data.
+export const deletedCompanies = sqliteTable('deleted_companies', {
+  id:text('id').primaryKey(), ownerId:text('owner_id').notNull(), version:integer('version').notNull(), deletedAt:text('deleted_at').notNull(),
+});
 export const records = sqliteTable('records', {
   id:text('id').primaryKey(), ownerId:text('owner_id').notNull(), kind:text('kind').notNull(), companyId:text('company_id'), payload:text('payload').notNull(), version:integer('version').notNull().default(1), createdAt:text('created_at').notNull(), updatedAt:text('updated_at').notNull(), deletedAt:text('deleted_at'),
 },t=>[

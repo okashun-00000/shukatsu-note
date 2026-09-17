@@ -9,6 +9,7 @@ export async function database() {
     db.prepare("CREATE TABLE IF NOT EXISTS records (id TEXT PRIMARY KEY NOT NULL, owner_id TEXT NOT NULL, kind TEXT NOT NULL, company_id TEXT, payload TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT, CONSTRAINT records_kind CHECK(kind IN ('company','event','es')), CONSTRAINT records_parent CHECK((kind='company' AND company_id IS NULL) OR (kind IN ('event','es') AND company_id IS NOT NULL)))"),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_records_owner_kind ON records(owner_id,kind)'),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_records_owner_company ON records(owner_id,company_id)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS deleted_companies (id TEXT PRIMARY KEY NOT NULL, owner_id TEXT NOT NULL, version INTEGER NOT NULL, deleted_at TEXT NOT NULL)'),
   ]).catch(error=>{initialization=undefined;throw error;});
   await initialization;
   return db;
