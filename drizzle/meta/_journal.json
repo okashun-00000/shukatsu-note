@@ -15,6 +15,13 @@
       "when": 1789635678638,
       "tag": "0001_first_scarecrow",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1790298301586,
+      "tag": "0002_uneven_logan",
+      "breakpoints": true
     }
   ]
 }

@@ -34,10 +34,11 @@ export async function POST(request:Request) {
       const guard="SELECT 1 FROM records AS parent WHERE parent.id=? AND parent.owner_id=? AND parent.kind='company' AND parent.version=?";
       const results=await db.batch([
         db.prepare("INSERT INTO deleted_companies(id,owner_id,version,deleted_at) SELECT id,owner_id,version,? FROM records WHERE id=? AND owner_id=? AND kind='company' AND version=? ON CONFLICT(id) DO NOTHING").bind(now,input.id,user.userId,input.version),
+        db.prepare(`UPDATE mail_imports SET state='ignored',event_key=id,payload=json_object('fingerprint',json_extract(payload,'$.fingerprint')),updated_at=? WHERE owner_id=? AND company_id=? AND EXISTS(${guard})`).bind(now,user.userId,input.id,input.id,user.userId,input.version),
         db.prepare(`DELETE FROM records WHERE owner_id=? AND company_id=? AND EXISTS(${guard})`).bind(user.userId,input.id,input.id,user.userId,input.version),
         db.prepare("DELETE FROM records WHERE id=? AND owner_id=? AND kind='company' AND version=?").bind(input.id,user.userId,input.version),
       ]);
-      if(!results[2].meta.changes) {
+      if(!results[3].meta.changes) {
         const removed=await db.prepare('SELECT id FROM deleted_companies WHERE id=? AND owner_id=? AND version=?').bind(input.id,user.userId,input.version).first();
         if(!removed)return conflict();
       }
@@ -76,8 +77,11 @@ export async function POST(request:Request) {
     } else {
       if (input.version===0 || input.action==='restore'&&input.kind!=='company') return respond({error:'操作できないデータです。'},400);
       const restoring=input.action==='restore';
-      const result=await db.prepare(`UPDATE records SET deleted_at=?,updated_at=?,version=version+1 WHERE id=? AND owner_id=? AND kind=? AND version=? AND deleted_at IS ${restoring?'NOT NULL':'NULL'}`).bind(restoring?null:now,now,input.id,user.userId,input.kind,input.version).run();
-      if(!result.meta.changes)return conflict();
+      const statements=[];
+      if(input.action==='delete'&&input.kind==='event')statements.push(db.prepare("UPDATE mail_imports SET state='ignored',updated_at=? WHERE owner_id=? AND event_id=? AND EXISTS(SELECT 1 FROM records WHERE id=? AND owner_id=? AND kind='event' AND version=? AND deleted_at IS NULL)").bind(now,user.userId,input.id,input.id,user.userId,input.version));
+      statements.push(db.prepare(`UPDATE records SET deleted_at=?,updated_at=?,version=version+1 WHERE id=? AND owner_id=? AND kind=? AND version=? AND deleted_at IS ${restoring?'NOT NULL':'NULL'}`).bind(restoring?null:now,now,input.id,user.userId,input.kind,input.version));
+      const results=await db.batch(statements);
+      if(!results[results.length-1].meta.changes)return conflict();
     }
     return respond({record:await readRecord(user.userId,input.id)});
   } catch {return respond({error:'保存できませんでした。入力はそのままで、もう一度お試しください。'},503);}

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { MailSource, MailSyncStatus, MailReview } from '@/lib/mail-sync';
 
 export const STAGES = ['検討中','応募準備','ES提出','書類選考','一次面接','二次面接','最終面接','内定','お見送り','辞退'] as const;
 export const EVENT_TYPES = ['面接','説明会','ES締切','適性検査','その他'] as const;
@@ -19,8 +20,8 @@ export type Schedule = z.infer<typeof eventSchema>;
 export type EntrySheet = z.infer<typeof esSchema>;
 export type Kind = keyof typeof schemas;
 export type Data = Company | Schedule | EntrySheet;
-export type RecordItem<K extends Kind = Kind> = { id:string;kind:K;companyId:string|null;version:number;createdAt:string;updatedAt:string;deletedAt:string|null;data:K extends 'company'?Company:K extends 'event'?Schedule:EntrySheet };
-export type Workspace = {records:RecordItem[];archived:RecordItem<'company'>[];archivedRecords:RecordItem[]};
+export type RecordItem<K extends Kind = Kind> = { id:string;kind:K;companyId:string|null;version:number;createdAt:string;updatedAt:string;deletedAt:string|null;source?:MailSource;data:K extends 'company'?Company:K extends 'event'?Schedule:EntrySheet };
+export type Workspace = {records:RecordItem[];archived:RecordItem<'company'>[];archivedRecords:RecordItem[];mailSync?:MailSyncStatus;mailReview?:MailReview[]};
 export function japanDate(date = new Date()) { return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(date); }
 export function dateLabel(day:string) { if (!day) return '未設定'; return new Intl.DateTimeFormat('ja-JP',{month:'numeric',day:'numeric',weekday:'short',timeZone:'Asia/Tokyo'}).format(new Date(day+'T12:00:00+09:00')); }
 export function isPastEvent(event:Schedule) { return !event.done && (event.time ? Date.parse(event.date+'T'+event.time+':00+09:00') < Date.now() : event.date < japanDate()); }
