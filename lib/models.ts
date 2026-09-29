@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import type { MailSource, MailSyncStatus, MailReview } from '@/lib/mail-sync';
 
-export const STAGES = ['検討中','応募準備','ES提出','書類選考','一次面接','二次面接','最終面接','内定','お見送り','辞退'] as const;
+export const PROGRESS_STAGES = ['検討中','応募準備','応募済み','ES提出','書類選考','一次面接','二次面接','最終面接','内定'] as const;
+export const STAGES = [...PROGRESS_STAGES,'お見送り','辞退'] as const;
 export const EVENT_TYPES = ['面接','説明会','ES締切','適性検査','その他'] as const;
 export const APPLICATION_TYPES = ['本選考','夏インターン','秋冬インターン','その他','未設定'] as const;
 export const INTERNSHIP_RESULTS = ['未入力','結果待ち','合格','不合格','辞退'] as const;
