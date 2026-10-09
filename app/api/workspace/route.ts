@@ -1,18 +1,18 @@
 import { z } from 'zod';
-import { getChatGPTUser } from '@/app/chatgpt-auth';
+import { getAccessUser } from '@/app/access-auth';
 import { database, readRecord, readWorkspace } from '@/db/store';
 import { schemas, type Company } from '@/lib/models';
 export const dynamic='force-dynamic';
 const respond=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store','Vary':'Cookie'}});
 export async function GET() {
-  const user=await getChatGPTUser();
+  const user=await getAccessUser();
   if (!user) return respond({error:'ログインが必要です。'},401);
   try {return respond(await readWorkspace(user.userId));}
   catch {return respond({error:'データを読み込めませんでした。時間をおいて再試行してください。'},503);}
 }
 const envelope=z.object({action:z.enum(['save','delete','restore','purge']),id:z.string().uuid(),version:z.number().int().nonnegative(),kind:z.enum(['company','event','es']),companyId:z.string().uuid().nullable(),data:z.unknown().optional()}).strict();
 export async function POST(request:Request) {
-  const user=await getChatGPTUser();
+  const user=await getAccessUser();
   if (!user) return respond({error:'ログインの有効期限が切れました。ログインし直してください。'},401);
   const origin=request.headers.get('origin');
   if (origin && origin!==new URL(request.url).origin) return respond({error:'送信元を確認できませんでした。'},403);

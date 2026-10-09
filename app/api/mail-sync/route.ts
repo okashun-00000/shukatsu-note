@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
-import { getChatGPTUser } from '@/app/chatgpt-auth';
+import { getAccessUser } from '@/app/access-auth';
 import { database, readWorkspace } from '@/db/store';
 import { importMail } from '@/db/mail-store';
 import { mailCandidateSchema } from '@/lib/mail-sync';
@@ -8,7 +8,7 @@ export const dynamic='force-dynamic';
 const response=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store','Vary':'Cookie'}});
 const configuration=()=>env as unknown as {MAIL_SYNC_TOKEN?:string;MAIL_SYNC_MAILBOX_ID?:string;MAIL_SYNC_MAILBOX_EMAIL?:string};
 async function identify(request:Request){
-  const user=await getChatGPTUser();if(user)return {ownerId:user.userId,service:false};
+  const user=await getAccessUser();if(user)return {ownerId:user.userId,service:false};
   const cfg=configuration(),provided=request.headers.get('x-mail-sync-token');
   if(!cfg.MAIL_SYNC_TOKEN||!provided||provided!==cfg.MAIL_SYNC_TOKEN)return null;
   const db=await database();

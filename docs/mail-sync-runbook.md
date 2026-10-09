@@ -4,16 +4,15 @@
 
 ## 接続と実行条件
 
-- サイト: `https://shukatsu-note-sokan.kasyr-bzfun178875.chatgpt.site`
-- Sites project_id: `appgprj_6aa35536cd1481918c3428e5953cccbb`
+- サイト: `https://shukatsu-note.kasyr-bzfun.workers.dev`（Cloudflare Workers + Cloudflare Access）
 - Gmail profile ID: `106217954003553809799`
 - Gmail address: `okano.shunsuke@image.iit.tsukuba.ac.jp`
 - 実行ディレクトリ: `C:\Users\sokan\OneDrive\ドキュメント\job_hunting`
 - パソコンとCodexの起動が必要。一時停止中は取り込みもチェック日時更新もしない。
 
-毎回、Sitesのget_siteで本人限定の公開範囲を確認し、既存のsiwc_bypass_bearer_tokenをメモリ内で取得する。生成・ローテーションはしない。Gmailのget_profileが上記と一致することも確認する。認証情報は画面、通常出力、シェル引数、ファイルに残さない。サイトの公開範囲や環境変数を定期実行で変更しない。
+認証情報（MAIL_SYNC_TOKENとAccess service tokenのClient ID / Secret）は `%USERPROFILE%/.shukatsu-note/mail-sync.json` にあり、ヘルパーが自動で読む。読み出したり表示したりしない。生成・ローテーションはしない。Gmailのget_profileが上記と一致することも確認する。Accessのポリシーや環境変数を定期実行で変更しない。
 
-`node scripts/mail-sync-client.mjs`をtty:trueで起動し、入力待ちの後に隠された標準入力へ1行のJSONを渡す。読み取りは `{token}`、更新は `{token,body}`。取得した既存トークンをtokenに設定する。ヘルパーはこのサイトのメール連携APIだけに接続する。ネットワーク権限が必要なら、許可済みの限定ルールを使うか通常の実行承認に従う。
+`node scripts/mail-sync-client.mjs`をtty:trueで起動し、入力待ちの後に標準入力へ1行渡す。読み取りは空行、更新はbodyのJSONを1行で渡す。ヘルパーはこのサイトのメール連携APIだけに接続する。ネットワーク権限が必要なら、許可済みの限定ルールを使うか通常の実行承認に従う。
 
 最初にGETし、`workspace.mailSync.enabled`がfalseなら終了。GETには現在の企業・予定・ESと、`imports`の既存event_keyとpayloadが含まれる。既存の会社メモ、ES本文、手動で入力した値は変更しない。
 

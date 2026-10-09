@@ -1,16 +1,14 @@
 import assert from 'node:assert/strict';
 const origin='http://localhost:3000';
-const signIn=await fetch(origin+'/signin-with-chatgpt?return_to=%2F',{redirect:'manual'});
-const cookie=signIn.headers.get('set-cookie')?.split(';')[0];
-assert.ok(cookie,'Local sign-in must issue a test cookie');
+// Local dev authenticates every request as DEV_USER_EMAIL from .dev.vars; X-Dev-Anonymous simulates signed out.
 async function call(body,options={}) {
-  const response=await fetch(origin+'/api/workspace',{method:body?'POST':'GET',headers:{...(options.anonymous?{}:{Cookie:cookie}),...(body?{'Content-Type':'application/json',Origin:options.origin||origin}:{}),...options.headers},body:body?JSON.stringify(body):undefined});
+  const response=await fetch(origin+'/api/workspace',{method:body?'POST':'GET',headers:{...(options.anonymous?{"X-Dev-Anonymous":"1"}:{}),...(body?{'Content-Type':'application/json',Origin:options.origin||origin}:{}),...options.headers},body:body?JSON.stringify(body):undefined});
   const raw=await response.text();let data;try{data=JSON.parse(raw);}catch{data={error:raw};}return {status:response.status,data};
 }
 function expect(response,status,label){assert.equal(response.status,status,`${label}: ${JSON.stringify(response.data)}`);console.log('PASS '+label);return response.data;}
 const action=(record,operation='save')=>({action:operation,id:record.id,kind:record.kind,companyId:record.companyId,version:record.version,data:record.data});
 expect(await call(undefined,{anonymous:true}),401,'anonymous read rejected');
-expect(await call(undefined,{anonymous:true,headers:{'oai-authenticated-user-id':'spoof','oai-authenticated-user-email':'spoof@example.test'}}),401,'spoofed identity stripped by local dispatcher');
+expect(await call(undefined,{anonymous:true,headers:{'cf-access-authenticated-user-email':'spoof@example.test','cf-access-jwt-assertion':'a.b.c'}}),401,'spoofed Access identity rejected');
 const company={id:crypto.randomUUID(),kind:'company',companyId:null,version:0,data:{name:'検証用企業（自動テスト）',industry:'テスト',role:'検証',stage:'検討中',priority:'中',url:'https://example.com',memo:'テスト専用'}};
 expect(await call(action(company),{anonymous:true}),401,'anonymous write rejected');
 expect(await call(action(company),{origin:'https://untrusted.example'}),403,'cross-origin write rejected');
