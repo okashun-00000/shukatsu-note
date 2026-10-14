@@ -32,10 +32,12 @@ export async function getAccessUser(): Promise<AccessUser | null> {
   }
 
   const token = requestHeaders.get(JWT_HEADER);
-  if (!token || !cfg.ACCESS_TEAM_DOMAIN || !cfg.ACCESS_AUD) return null;
+  if (!cfg.ACCESS_TEAM_DOMAIN || !cfg.ACCESS_AUD) return reject('access env missing');
+  if (!token) return reject('no access jwt header');
   const claims = await verify(token, cfg.ACCESS_TEAM_DOMAIN, cfg.ACCESS_AUD);
   // Service tokens carry no email; they authenticate through the mail-sync token instead.
-  if (!claims || typeof claims.email !== 'string') return null;
+  if (!claims) return null;
+  if (typeof claims.email !== 'string') return reject('jwt has no email');
   return toUser(claims.email);
 }
 
@@ -45,6 +47,12 @@ export async function requireAccessUser(): Promise<AccessUser> {
   return user;
 }
 
+// Logs only the failure reason, never the token or its claims.
+function reject(reason: string): null {
+  console.warn(`[access-auth] ${reason}`);
+  return null;
+}
+
 function toUser(email: string): AccessUser {
   const normalized = email.trim().toLowerCase();
   return { userId: normalized, displayName: normalized, email: normalized };
@@ -52,24 +60,24 @@ function toUser(email: string): AccessUser {
 
 async function verify(token: string, teamDomain: string, aud: string): Promise<Record<string, unknown> | null> {
   const parts = token.split('.');
-  if (parts.length !== 3) return null;
+  if (parts.length !== 3) return reject('malformed jwt');
   try {
     const header = JSON.parse(decodeText(parts[0])) as { alg?: string; kid?: string };
-    if (header.alg !== 'RS256' || !header.kid) return null;
+    if (header.alg !== 'RS256' || !header.kid) return reject(`unexpected jwt header alg=${header.alg}`);
     const key = await signingKey(teamDomain, header.kid);
-    if (!key) return null;
+    if (!key) return reject('signing key not found');
     const signed = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
-    if (!(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, decodeBytes(parts[2]), signed))) return null;
+    if (!(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, decodeBytes(parts[2]), signed))) return reject('bad signature');
     const claims = JSON.parse(decodeText(parts[1])) as Record<string, unknown>;
     const now = Math.floor(Date.now() / 1000);
     const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
-    if (claims.iss !== `https://${teamDomain}`) return null;
-    if (!audiences.includes(aud)) return null;
-    if (typeof claims.exp !== 'number' || claims.exp < now) return null;
-    if (typeof claims.nbf === 'number' && claims.nbf > now + 60) return null;
+    if (claims.iss !== `https://${teamDomain}`) return reject(`iss mismatch ${String(claims.iss)}`);
+    if (!audiences.includes(aud)) return reject('aud mismatch');
+    if (typeof claims.exp !== 'number' || claims.exp < now) return reject('expired');
+    if (typeof claims.nbf === 'number' && claims.nbf > now + 60) return reject('not yet valid');
     return claims;
-  } catch {
-    return null;
+  } catch (error) {
+    return reject(`verify error ${error instanceof Error ? error.message : 'unknown'}`);
   }
 }
 
