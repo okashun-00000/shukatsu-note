@@ -25,6 +25,8 @@ export async function importMail(ownerId:string,mailboxId:string,candidate:MailC
   current=await db.prepare('SELECT * FROM mail_imports WHERE id=? AND owner_id=?').bind(id,ownerId).first<ImportRow>();
   if(current?.state==='ignored')return {id,status:'ignored'};
   if(current&&Date.parse((JSON.parse(current.payload) as MailCandidate).receivedAt)>Date.parse(candidate.receivedAt))return {id,status:'older'};
+  // Re-reading the same email keeps a dismissed item hidden; only a newer email resurfaces it.
+  if(current?.state==='dismissed'&&Date.parse((JSON.parse(current.payload) as MailCandidate).receivedAt)>=Date.parse(candidate.receivedAt))return {id,status:'dismissed'};
   if(current&&current.payload===JSON.stringify({...candidate,fingerprint}))return {id,status:'unchanged'};
   const workspace=await readWorkspace(ownerId),companies=[...workspace.records,...workspace.archived].filter(r=>r.kind==='company') as RecordItem<'company'>[];
   let parent=current?.company_id?await readRecord(ownerId,current.company_id):null;

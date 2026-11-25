@@ -1,7 +1,9 @@
 import { env } from 'cloudflare:workers';
-import { emptyInternshipResult, type RecordItem } from '@/lib/models';
+import { emptyInternshipResult, type AnswerItem, type RecordItem } from '@/lib/models';
 import type { MailCandidate, MailSource } from '@/lib/mail-sync';
 type Row = {id:string;kind:RecordItem['kind'];company_id:string|null;payload:string;version:number;created_at:string;updated_at:string;deleted_at:string|null};
+type AnswerRow={id:string;payload:string;version:number;created_at:string;updated_at:string};
+export function answer(row:AnswerRow):AnswerItem {return {id:row.id,version:row.version,createdAt:row.created_at,updatedAt:row.updated_at,data:JSON.parse(row.payload)};}
 let initialization: Promise<unknown> | undefined;
 export async function database() {
   const db = env.DB;
@@ -15,6 +17,8 @@ export async function database() {
     db.prepare('CREATE TABLE IF NOT EXISTS mail_imports (id TEXT PRIMARY KEY NOT NULL, owner_id TEXT NOT NULL, mailbox_id TEXT NOT NULL, event_key TEXT NOT NULL, event_id TEXT, company_id TEXT, company_key TEXT NOT NULL, payload TEXT NOT NULL, state TEXT NOT NULL, applied_version INTEGER NOT NULL, updated_at TEXT NOT NULL)'),
     db.prepare('CREATE INDEX IF NOT EXISTS idx_mail_imports_owner ON mail_imports(owner_id,mailbox_id)'),
     db.prepare('CREATE TABLE IF NOT EXISTS mail_aliases (id TEXT PRIMARY KEY NOT NULL, owner_id TEXT NOT NULL, import_id TEXT NOT NULL)'),
+    db.prepare('CREATE TABLE IF NOT EXISTS answers (id TEXT PRIMARY KEY NOT NULL, owner_id TEXT NOT NULL, payload TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)'),
+    db.prepare('CREATE INDEX IF NOT EXISTS idx_answers_owner ON answers(owner_id)'),
   ]).catch(error=>{initialization=undefined;throw error;});
   await initialization;
   return db;
@@ -35,6 +39,7 @@ export async function readWorkspace(ownerId:string) {
   const imported=imports.map(row=>{const p=JSON.parse(row.payload) as MailCandidate;const source:MailSource={id:row.id,kind:p.kind,subject:p.subject,sender:p.sender,receivedAt:p.receivedAt,sourceUrl:p.sourceUrl,state:row.state,reason:p.reason};return {eventId:row.event_id,source,companyName:p.company.name,title:p.event?.title||p.subject};});
   const sourceMap=new Map(imported.map(r=>[r.eventId,r.source]));for(const row of rows){const source=sourceMap.get(row.id);if(source)row.source=source;}
   const account=await db.prepare('SELECT enabled,mailbox_email,last_checked FROM mail_sync_accounts WHERE owner_id=?').bind(ownerId).first<{enabled:number;mailbox_email:string;last_checked:string|null}>();
+  const {results:answerRows}=await db.prepare('SELECT * FROM answers WHERE owner_id=? ORDER BY updated_at DESC').bind(ownerId).all<AnswerRow>();
   const companies=new Set(rows.filter(r=>r.kind==='company'&&!r.deletedAt).map(r=>r.id));
-  return {records:rows.filter(r=>!r.deletedAt&&(r.kind==='company'||companies.has(r.companyId!))),archived:rows.filter(r=>r.kind==='company'&&r.deletedAt),archivedRecords:rows.filter(r=>!r.deletedAt&&r.kind!=='company'&&!companies.has(r.companyId!)),mailSync:account?{enabled:!!account.enabled,mailboxEmail:account.mailbox_email,lastChecked:account.last_checked}:undefined,mailReview:imported.filter(r=>r.source.state==='review'&&!r.eventId).map(r=>({...r.source,companyName:r.companyName,title:r.title}))};
+  return {records:rows.filter(r=>!r.deletedAt&&(r.kind==='company'||companies.has(r.companyId!))),archived:rows.filter(r=>r.kind==='company'&&r.deletedAt),archivedRecords:rows.filter(r=>!r.deletedAt&&r.kind!=='company'&&!companies.has(r.companyId!)),mailSync:account?{enabled:!!account.enabled,mailboxEmail:account.mailbox_email,lastChecked:account.last_checked}:undefined,answers:answerRows.map(answer),mailReview:imported.filter(r=>r.source.state==='review'&&!r.eventId).map(r=>({...r.source,companyName:r.companyName,title:r.title}))};
 }

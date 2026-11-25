@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 const origin='http://localhost:3000';
-const auth=await fetch(origin+'/signin-with-chatgpt?return_to=%2F',{redirect:'manual'}),cookie=auth.headers.get('set-cookie')?.split(';')[0];assert.ok(cookie);
+// Local dev authenticates every request as DEV_USER_EMAIL from .dev.vars.
+const cookie='';
 async function call(body,status=200){const r=await fetch(origin+'/api/workspace',{method:body?'POST':'GET',headers:{Cookie:cookie,...(body?{'Content-Type':'application/json',Origin:origin}:{})},body:body?JSON.stringify(body):undefined});const data=await r.json();assert.equal(r.status,status,JSON.stringify(data));return data;}
 const action=(r,operation='save',data=r.data)=>({action:operation,id:r.id,kind:r.kind,companyId:r.companyId,version:r.version,data});
 const data={name:'削除テスト '+crypto.randomUUID().slice(0,8),industry:'IT',role:'開発',stage:'検討中',priority:'中',url:'',memo:'テスト専用',applicationType:'夏インターン'};

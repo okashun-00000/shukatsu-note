@@ -34,6 +34,7 @@ const bodySchema=z.discriminatedUnion('action',[
   z.object({action:z.literal('finish'),checkedAt:z.string().datetime({offset:true})}).strict(),
   z.object({action:z.literal('settings'),enabled:z.boolean()}).strict(),
   z.object({action:z.literal('ignore'),id:z.string().uuid()}).strict(),
+  z.object({action:z.literal('dismiss'),id:z.string().uuid()}).strict(),
 ]);
 export async function POST(request:Request){
   try {
@@ -44,12 +45,17 @@ export async function POST(request:Request){
     let json;try{json=JSON.parse(raw);}catch{return response({error:'入力形式を確認してください。'},400);}
     const parsed=bodySchema.safeParse(json);if(!parsed.success)return response({error:parsed.error.issues[0]?.message||'入力を確認してください。'},400);
     const input=parsed.data,ownerId=identity.ownerId,db=await database();
-    if(identity.service&&['settings','ignore'].includes(input.action))return response({error:'この操作はサイト上で行ってください。'},403);
+    if(identity.service&&['settings','ignore','dismiss'].includes(input.action))return response({error:'この操作はサイト上で行ってください。'},403);
     if(input.action==='settings') {await db.prepare('UPDATE mail_sync_accounts SET enabled=? WHERE owner_id=?').bind(input.enabled?1:0,ownerId).run();return response({ok:true});}
     if(input.action==='ignore') {
       await db.batch([
         db.prepare("UPDATE mail_imports SET state='ignored',updated_at=? WHERE id=? AND owner_id=? AND event_id IS NULL").bind(new Date().toISOString(),input.id,ownerId),
       ]);return response({ok:true});
+    }
+    // Dismiss only hides the review item; a newer email about the same notice brings it back.
+    if(input.action==='dismiss') {
+      await db.prepare("UPDATE mail_imports SET state='dismissed',updated_at=? WHERE id=? AND owner_id=? AND event_id IS NULL AND state='review'").bind(new Date().toISOString(),input.id,ownerId).run();
+      return response({ok:true});
     }
     if(input.action==='finish') {
       if(Date.parse(input.checkedAt)>Date.now()+60000)return response({error:'確認時刻を確認してください。'},400);

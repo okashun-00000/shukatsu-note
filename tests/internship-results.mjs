@@ -5,8 +5,8 @@ import { DatabaseSync } from 'node:sqlite';
 
 // Fixtures may only be written to the local preview, never a published Site.
 const origin='http://localhost:3000';
-const auth=await fetch(origin+'/signin-with-chatgpt?return_to=%2F',{redirect:'manual'});
-const cookie=auth.headers.get('set-cookie')?.split(';')[0];assert.ok(cookie);
+// Local dev authenticates every request as DEV_USER_EMAIL from .dev.vars.
+const cookie='';
 async function call(body,status=200){
   const response=await fetch(origin+'/api/workspace',{method:body?'POST':'GET',headers:{Cookie:cookie,...(body?{'Content-Type':'application/json',Origin:origin}:{})},body:body?JSON.stringify(body):undefined});
   const data=await response.json();assert.equal(response.status,status,JSON.stringify(data));return data;
